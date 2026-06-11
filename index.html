@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Taichiro's Habit Tracker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ヒーローセクション -->
+  <div id="hero">
+    <div id="hero-habit-name">---</div>
+    <div class="hero-count-row">
+      <span id="hero-day-count">0</span>
+      <span class="hero-day-label">日目</span>
+    </div>
+    <div id="hero-date"></div>
+  </div>
+
+  <div class="page-wrapper">
+
+    <!-- ローディング / エラー -->
+    <div id="loading">読み込み中…</div>
+    <div id="error" class="hidden"></div>
+
+    <!-- 今日のチェックカード -->
+    <section class="card">
+      <h2 class="card-title">今日のチェック</h2>
+      <ul id="habit-list"></ul>
+    </section>
+
+    <!-- シェアボタン -->
+    <button id="share-btn">📷 シェア画像をダウンロード</button>
+
+    <!-- これまでの記録カード -->
+    <section class="card">
+      <h2 class="card-title">これまでの記録</h2>
+      <ul id="history-list"></ul>
+    </section>
+
+    <!-- record.html へのリンク -->
+    <div class="nav-link-row">
+      <a class="nav-link" href="record.html">✏️ 記録する</a>
+    </div>
+
+  </div>
+
+  <!-- フッター -->
+  <footer>Taichiro's Habit Tracker</footer>
+
+  <!-- JS（別担当が作成） -->
+  <script src="js/config.js"></script>
+  <script src="js/streak.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/share-image.js"></script>
+  <script src="js/view.js"></script>
+</body>
+</html>

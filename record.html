@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>記録する — Taichiro's Habit Tracker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ヒーローセクション -->
+  <div id="hero">
+    <div id="hero-habit-name">---</div>
+    <div class="hero-count-row">
+      <span id="hero-day-count">0</span>
+      <span class="hero-day-label">日目</span>
+    </div>
+    <div id="hero-date"></div>
+  </div>
+
+  <div class="page-wrapper">
+
+    <!-- ローディング / エラー -->
+    <div id="loading">読み込み中…</div>
+    <div id="error" class="hidden"></div>
+
+    <!-- 合言葉セクション -->
+    <section id="pass-section" class="hidden">
+      <p>記録を保存するための合言葉を入力してください</p>
+      <input type="password" id="pass-input" placeholder="合言葉">
+      <button id="pass-save-btn">保存</button>
+    </section>
+
+    <!-- プリセットセクション -->
+    <section id="preset-section" class="hidden">
+      <h2>プリセットから追加</h2>
+      <div id="preset-buttons"></div>
+    </section>
+
+    <!-- 今日のチェックカード -->
+    <section class="card">
+      <h2 class="card-title">今日のチェック</h2>
+      <ul id="habit-list"></ul>
+
+      <!-- 習慣追加フォーム -->
+      <div class="add-habit-row">
+        <input id="add-habit-input" placeholder="新しい習慣名">
+        <button id="add-habit-btn">追加</button>
+      </div>
+    </section>
+
+    <!-- タイマーパネル -->
+    <section id="timer-panel" class="hidden">
+      <div id="timer-habit-name"></div>
+      <div id="timer-display">00:00</div>
+      <div class="timer-btn-row">
+        <button id="timer-stop-btn">⏹ 停止して記録</button>
+        <button id="timer-cancel-btn">キャンセル</button>
+      </div>
+    </section>
+
+    <!-- 日記カード -->
+    <section class="card">
+      <h2 class="card-title">今日の日記・メモ</h2>
+      <textarea id="journal-text" rows="4" placeholder="今日の振り返りや気づきを書いてみましょう…"></textarea>
+      <div class="journal-action-row">
+        <button id="journal-save-btn">保存</button>
+        <span id="journal-status"></span>
+      </div>
+    </section>
+
+    <!-- シェアボタン -->
+    <button id="share-btn">📷 シェア画像をダウンロード</button>
+
+    <!-- これまでの記録カード -->
+    <section class="card">
+      <h2 class="card-title">これまでの記録</h2>
+      <ul id="history-list"></ul>
+    </section>
+
+    <!-- index.html へのリンク -->
+    <div class="nav-link-row">
+      <a class="nav-link" href="index.html">🌐 公開ページを見る</a>
+    </div>
+
+  </div>
+
+  <!-- フッター -->
+  <footer>Taichiro's Habit Tracker</footer>
+
+  <!-- JS（別担当が作成） -->
+  <script src="js/config.js"></script>
+  <script src="js/streak.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/timer.js"></script>
+  <script src="js/share-image.js"></script>
+  <script src="js/record.js"></script>
+</body>
+</html>
