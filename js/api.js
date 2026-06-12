@@ -12,6 +12,8 @@
   var MOCK_KEY = "ht_mock_data";
 
   function workerUrl() {
+    // ローカルでの動作確認用: localStorage に ht_force_mock があれば常にモックモード
+    try { if (localStorage.getItem("ht_force_mock")) return ""; } catch (e) {}
     return (global.CONFIG && global.CONFIG.WORKER_URL || "").replace(/\/+$/, "");
   }
 
@@ -62,11 +64,13 @@
   // ---- モックモード（localStorage） ----
 
   function mockLoad() {
+    var data = { habits: [], records: [], settings: {} };
     try {
       var raw = localStorage.getItem(MOCK_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) data = JSON.parse(raw);
     } catch (e) {}
-    return { habits: [], records: [] };
+    if (!data.settings) data.settings = {};
+    return data;
   }
 
   function mockSave(data) {
@@ -96,7 +100,7 @@
     setPass: setPass,
     hasPass: function () { return !!getPass(); },
 
-    // { habits, records } を返す。habits は表示順、records は日付降順
+    // { habits, records, settings } を返す。habits は表示順、records は日付降順
     fetchData: async function () {
       if (isMock()) {
         var data = mockLoad();
@@ -104,7 +108,9 @@
         data.records.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
         return data;
       }
-      return call("/api/data?days=" + (global.CONFIG.HISTORY_DAYS || 60));
+      var res = await call("/api/data?days=" + (global.CONFIG.HISTORY_DAYS || 60));
+      if (!res.settings) res.settings = {}; // 旧バージョンのWorker対策
+      return res;
     },
 
     // 部分更新。payload = { date, type: "habit"|"journal", habitId?, done?, durationSec?, note? }
@@ -163,6 +169,17 @@
         return { ok: true };
       }
       return call("/api/habit/featured", { method: "POST", body: { id: id }, auth: true });
+    },
+
+    // 設定の保存（現状は appTitle のみ）。空文字で「未設定」に戻す
+    saveSetting: async function (key, value) {
+      if (isMock()) {
+        var data = mockLoad();
+        data.settings[key] = value;
+        mockSave(data);
+        return { key: key, value: value };
+      }
+      return call("/api/setting", { method: "POST", body: { key: key, value: value }, auth: true });
     }
   };
 

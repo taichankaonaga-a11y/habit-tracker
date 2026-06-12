@@ -12,10 +12,11 @@
     return node;
   }
 
-  var state = { habits: [], records: [] };
+  var state = { habits: [], records: [], settings: {} };
   var today = Streak.todayJST();
   var timer = HabitTimer.create("ht_timer_start");
   var TIMER_HABIT_KEY = "ht_timer_habit"; // どの習慣のタイマーかをリロード越しに覚える
+  var expandedNotes = {}; // habitId -> メモ欄をひらいているか（再描画後も維持）
 
   function showError(message) {
     var box = $("error");
@@ -60,10 +61,16 @@
 
   // ---- 描画 ----
 
+  // 上部の大タイトル: カスタムタイトル > メイン習慣名 の優先で表示
+  function heroTitle() {
+    var f = featuredHabit();
+    return (state.settings && state.settings.appTitle) || (f ? f.name : "") || "習慣を登録しよう";
+  }
+
   function renderHero() {
     var f = featuredHabit();
     var dates = f ? (doneDatesByHabit(state.records)[f.id] || []) : [];
-    $("hero-habit-name").textContent = f ? f.name : "習慣を登録しよう";
+    $("hero-habit-name").textContent = heroTitle();
     $("hero-day-count").textContent = f ? Streak.calcStreak(dates, today) : 0;
     $("hero-date").textContent = Streak.formatDateLabel(today);
   }
@@ -76,7 +83,7 @@
     state.habits.forEach(function (h) {
       var rec = todayRecord(h.id);
       var done = !!(rec && rec.done);
-      var li = el("li", "habit-row" + (h.featured ? " featured" : ""));
+      var li = el("li", "habit-row expandable" + (h.featured ? " featured" : "") + (expandedNotes[h.id] ? " note-open" : ""));
 
       var label = el("label", "habit-check-label");
       var cb = document.createElement("input");
@@ -85,8 +92,15 @@
       cb.checked = done;
       cb.addEventListener("change", function () { onToggle(h, cb); });
       label.appendChild(cb);
-      label.appendChild(el("span", "habit-name", h.name));
       li.appendChild(label);
+
+      // 名前部分（チェックボックス・ボタン以外の行タップでメモ欄が開閉する）
+      li.appendChild(el("span", "habit-name", h.name));
+      if (rec && rec.note) li.appendChild(el("span", "habit-note-indicator", "📝"));
+      li.addEventListener("click", function (e) {
+        if (e.target.closest("button, input, label")) return;
+        toggleNote(h.id);
+      });
 
       li.appendChild(el("span", "habit-streak", "🔥 " + Streak.calcStreak(byHabit[h.id] || [], today) + "日"));
       if (rec && rec.durationSec) {
@@ -109,6 +123,24 @@
       li.appendChild(delBtn);
 
       list.appendChild(li);
+
+      // 習慣ごとのメモ欄（行タップで開閉。Records の Note に保存）
+      var noteLi = el("li", "habit-note-row" + (expandedNotes[h.id] ? "" : " hidden"));
+      noteLi.setAttribute("data-habit-id", h.id);
+      var ta = document.createElement("textarea");
+      ta.className = "habit-note-input";
+      ta.rows = 2;
+      ta.placeholder = "「" + h.name + "」の今日のメモ…";
+      ta.value = (rec && rec.note) || "";
+      noteLi.appendChild(ta);
+      var actions = el("div", "habit-note-actions");
+      var noteSave = el("button", "habit-note-save", "メモを保存");
+      var noteStatus = el("span", "habit-note-status", "");
+      noteSave.addEventListener("click", function () { onSaveHabitNote(h, ta, noteStatus); });
+      actions.appendChild(noteSave);
+      actions.appendChild(noteStatus);
+      noteLi.appendChild(actions);
+      list.appendChild(noteLi);
     });
 
     $("preset-section").classList.toggle("hidden", state.habits.length > 0);
@@ -149,6 +181,7 @@
           item.appendChild(document.createTextNode(" "));
           item.appendChild(el("span", "history-dur", Streak.formatDuration(r.durationSec)));
         }
+        if (r.note) item.appendChild(el("div", "history-item-note", r.note));
         items.appendChild(item);
       });
       if (items.children.length) li.appendChild(items);
@@ -174,6 +207,43 @@
   }
 
   // ---- 操作 ----
+
+  function toggleNote(id) {
+    expandedNotes[id] = !expandedNotes[id];
+    var noteRow = document.querySelector('.habit-note-row[data-habit-id="' + id + '"]');
+    if (!noteRow) return;
+    noteRow.classList.toggle("hidden", !expandedNotes[id]);
+    if (noteRow.previousElementSibling) {
+      noteRow.previousElementSibling.classList.toggle("note-open", !!expandedNotes[id]);
+    }
+    if (expandedNotes[id]) noteRow.querySelector("textarea").focus();
+  }
+
+  async function onSaveHabitNote(h, ta, status) {
+    status.textContent = "保存中…";
+    try {
+      var rec = await API.saveRecord({ date: today, type: "habit", habitId: h.id, note: ta.value });
+      upsertLocal(rec);
+      renderHistory(); // 全再描画すると入力中の他のメモが消えるため、履歴のみ更新
+      status.textContent = "保存しました ✓";
+      setTimeout(function () { status.textContent = ""; }, 3000);
+    } catch (e) {
+      status.textContent = "";
+      showError(e.message);
+    }
+  }
+
+  async function onSaveTitle() {
+    var value = $("title-input").value.trim();
+    try {
+      await API.saveSetting("appTitle", value);
+      state.settings.appTitle = value;
+      $("title-edit-row").classList.add("hidden");
+      renderHero();
+    } catch (e) {
+      showError(e.message);
+    }
+  }
 
   async function onToggle(h, cb) {
     var checked = cb.checked;
@@ -289,7 +359,7 @@
     var byHabit = doneDatesByHabit(state.records);
     var canvas = ShareImage.generate({
       dayCount: f ? Streak.calcStreak(byHabit[f.id] || [], today) : 0,
-      habitName: f ? f.name : "Habit Tracker",
+      habitName: heroTitle(),
       dateLabel: Streak.formatDateDot(today),
       items: state.habits.map(function (h) {
         var rec = todayRecord(h.id);
@@ -308,6 +378,7 @@
       var data = await API.fetchData();
       state.habits = data.habits;
       state.records = data.records;
+      state.settings = data.settings || {};
       renderAll();
       var j = state.records.find(function (r) { return r.type === "journal" && r.date === today; });
       if (j) $("journal-text").value = j.note || "";
@@ -346,6 +417,18 @@
     });
     $("journal-save-btn").addEventListener("click", onSaveJournal);
     $("share-btn").addEventListener("click", onShare);
+    $("title-edit-btn").addEventListener("click", function () {
+      var row = $("title-edit-row");
+      row.classList.toggle("hidden");
+      if (!row.classList.contains("hidden")) {
+        $("title-input").value = (state.settings && state.settings.appTitle) || "";
+        $("title-input").focus();
+      }
+    });
+    $("title-save-btn").addEventListener("click", onSaveTitle);
+    $("title-input").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") onSaveTitle();
+    });
 
     // Workerモードで合言葉が未設定なら、まず入力してもらう
     if (!API.isMock && !API.hasPass()) {

@@ -72,7 +72,6 @@ body {
   font-size: 0.9rem;
   font-weight: 600;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--text-muted);
   margin-bottom: 8px;
 }
@@ -154,8 +153,9 @@ body {
 /* ── Habit Row — index.html (view-only) ───────────────────── */
 .habit-row {
   display: flex;
+  flex-wrap: wrap; /* 狭い画面ではバッジ・ボタンが2行目に回る */
   align-items: center;
-  gap: 10px;
+  gap: 6px 10px;
   padding: 10px 0;
   border-bottom: 1px solid var(--border);
   min-height: 44px;
@@ -174,6 +174,10 @@ body {
   flex: 1;
   font-size: 0.95rem;
   font-weight: 500;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .habit-streak {
@@ -198,9 +202,10 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1;
+  flex-shrink: 0;
   cursor: pointer;
   min-height: 44px;
+  padding-right: 2px;
 }
 
 /* Custom large checkbox */
@@ -254,8 +259,9 @@ body {
   color: var(--text-muted);
 }
 
+/* background ショートハンドだと background-clip がリセットされるので image で指定する */
 .habit-row.featured .habit-featured-btn {
-  background: var(--grad) !important;
+  background-image: var(--grad);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -296,6 +302,7 @@ body {
 
 #add-habit-input {
   flex: 1;
+  min-width: 0;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius-btn);
@@ -667,6 +674,155 @@ footer {
   font-size: 0.75rem;
   color: #475569;
   letter-spacing: 0.06em;
+}
+
+/* ── Hero title edit (record.html) ────────────────────────── */
+.hero-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.hero-title-row #hero-habit-name {
+  margin-bottom: 0;
+}
+
+#title-edit-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.12s;
+}
+
+#title-edit-btn:hover {
+  color: var(--text);
+  background: var(--bg-card);
+}
+
+#title-edit-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  max-width: 380px;
+  margin: 0 auto 14px;
+}
+
+#title-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  color: var(--text);
+  font-size: 0.9rem;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+#title-input:focus {
+  border-color: var(--accent-start);
+}
+
+#title-save-btn {
+  background: var(--grad);
+  border: none;
+  border-radius: var(--radius-btn);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 8px 16px;
+  min-height: 40px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.15s;
+  flex-shrink: 0;
+}
+
+#title-save-btn:hover { opacity: 0.85; }
+
+/* ── Per-habit memo (record.html) ─────────────────────────── */
+.habit-row.expandable { cursor: pointer; }
+
+.habit-row.note-open { border-bottom: none; }
+
+.habit-note-indicator {
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.habit-note-row {
+  padding: 2px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.habit-note-row:last-child { border-bottom: none; }
+
+.habit-note-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  color: var(--text);
+  font-size: 0.9rem;
+  padding: 10px 12px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  margin-bottom: 8px;
+  transition: border-color 0.15s;
+}
+
+.habit-note-input:focus { border-color: var(--accent-start); }
+
+.habit-note-input::placeholder { color: var(--text-muted); }
+
+.habit-note-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.habit-note-save {
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 16px;
+  min-height: 40px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.habit-note-save:hover {
+  border-color: var(--accent-start);
+  background: var(--done-bg);
+}
+
+.habit-note-status {
+  font-size: 0.8rem;
+  color: var(--success);
+}
+
+/* ── History: per-habit note text ─────────────────────────── */
+.history-item-note {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin: 2px 0 4px 28px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* ── Responsive tweaks ────────────────────────────────────── */

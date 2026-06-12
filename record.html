@@ -10,7 +10,14 @@
 
   <!-- ヒーローセクション -->
   <div id="hero">
-    <div id="hero-habit-name">---</div>
+    <div class="hero-title-row">
+      <div id="hero-habit-name">---</div>
+      <button id="title-edit-btn" title="タイトルを編集">✎</button>
+    </div>
+    <div id="title-edit-row" class="hidden">
+      <input id="title-input" placeholder="アプリのタイトル（空で習慣名に戻る）" maxlength="100">
+      <button id="title-save-btn">保存</button>
+    </div>
     <div class="hero-count-row">
       <span id="hero-day-count">0</span>
       <span class="hero-day-label">日目</span>

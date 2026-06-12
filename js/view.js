@@ -43,10 +43,16 @@
 
   // ---- 描画 ----
 
-  function renderHero(habits, records, today) {
+  // 上部の大タイトル: カスタムタイトル > メイン習慣名 の優先で表示
+  function heroTitle(habits, settings) {
+    var f = featuredHabit(habits);
+    return (settings && settings.appTitle) || (f ? f.name : "") || "Habit Tracker";
+  }
+
+  function renderHero(habits, records, settings, today) {
     var f = featuredHabit(habits);
     var dates = f ? (doneDatesByHabit(records)[f.id] || []) : [];
-    $("hero-habit-name").textContent = f ? f.name : "Habit Tracker";
+    $("hero-habit-name").textContent = heroTitle(habits, settings);
     $("hero-day-count").textContent = f ? Streak.calcStreak(dates, today) : 0;
     $("hero-date").textContent = Streak.formatDateLabel(today);
   }
@@ -68,6 +74,11 @@
       li.appendChild(el("span", "habit-streak", "🔥 " + Streak.calcStreak(byHabit[h.id] || [], today) + "日"));
       if (rec && rec.durationSec) {
         li.appendChild(el("span", "habit-duration", Streak.formatDuration(rec.durationSec)));
+      }
+      if (rec && rec.note) {
+        var memo = el("span", "habit-note-indicator", "📝");
+        memo.title = rec.note;
+        li.appendChild(memo);
       }
       list.appendChild(li);
     });
@@ -108,6 +119,7 @@
           item.appendChild(document.createTextNode(" "));
           item.appendChild(el("span", "history-dur", Streak.formatDuration(r.durationSec)));
         }
+        if (r.note) item.appendChild(el("div", "history-item-note", r.note));
         items.appendChild(item);
       });
       if (items.children.length) li.appendChild(items);
@@ -116,13 +128,13 @@
     });
   }
 
-  function setupShare(habits, records, today) {
+  function setupShare(habits, records, settings, today) {
     $("share-btn").addEventListener("click", function () {
       var f = featuredHabit(habits);
       var byHabit = doneDatesByHabit(records);
       var canvas = ShareImage.generate({
         dayCount: f ? Streak.calcStreak(byHabit[f.id] || [], today) : 0,
-        habitName: f ? f.name : "Habit Tracker",
+        habitName: heroTitle(habits, settings),
         dateLabel: Streak.formatDateDot(today),
         items: habits.map(function (h) {
           var rec = todayRecord(records, h.id, today);
@@ -138,10 +150,11 @@
     var today = Streak.todayJST();
     try {
       var data = await API.fetchData();
-      renderHero(data.habits, data.records, today);
+      var settings = data.settings || {};
+      renderHero(data.habits, data.records, settings, today);
       renderToday(data.habits, data.records, today);
       renderHistory(data.habits, data.records);
-      setupShare(data.habits, data.records, today);
+      setupShare(data.habits, data.records, settings, today);
     } catch (e) {
       showError(e.message || String(e));
     } finally {

@@ -10,19 +10,24 @@
 //     HABITS_DB_ID / RECORDS_DB_ID … Notion のDB ID。未設定なら下記 DEFAULTS を使う
 //
 // エンドポイント:
-//   GET  /api/data?days=60        認証不要。習慣一覧と記録一覧を返す（公開ページ用）
+//   GET  /api/data?days=60        認証不要。習慣一覧・記録一覧・設定を返す（公開ページ用）
 //   POST /api/record              要合言葉。記録の作成・部分更新（同日同習慣は上書き）
 //   POST /api/habit               要合言葉。習慣の追加 { name }
 //   POST /api/habit/archive       要合言葉。習慣の削除（Active=false） { id }
 //   POST /api/habit/featured      要合言葉。メイン表示の習慣を切替 { id }
+//   POST /api/setting             要合言葉。設定の保存 { key, value }（keyはホワイトリスト制）
 //
 // 書き込みはリクエストヘッダ X-Owner-Pass が OWNER_PASS と一致した場合のみ。
 // Notion API への操作は上記に列挙したものだけ（生のAPI中継はしない）。
 
 const DEFAULTS = {
   HABITS_DB_ID: "106b8f1521ba4b25ba5873d4f9f31398",
-  RECORDS_DB_ID: "f3a0edc271c046f89703599deaa8309d"
+  RECORDS_DB_ID: "f3a0edc271c046f89703599deaa8309d",
+  SETTINGS_DB_ID: "df70e4aaaba9497bad02613791fb074c"
 };
+
+// /api/setting で保存を許可するキー
+const SETTING_KEYS = ["appTitle"];
 
 const NOTION_VERSION = "2022-06-28";
 
@@ -51,6 +56,7 @@ export default {
       if (route === "POST /api/habit") return json(await addHabit(env, body), 200, cors);
       if (route === "POST /api/habit/archive") return json(await archiveHabit(env, body), 200, cors);
       if (route === "POST /api/habit/featured") return json(await setFeatured(env, body), 200, cors);
+      if (route === "POST /api/setting") return json(await saveSetting(env, body), 200, cors);
 
       return json({ error: "not found" }, 404, cors);
     } catch (e) {
@@ -91,7 +97,7 @@ function corsHeaders(origin, env) {
 async function getData(env, days) {
   const since = addDays(todayJST(), -days);
 
-  const [habitPages, recordPages] = await Promise.all([
+  const [habitPages, recordPages, settings] = await Promise.all([
     queryAll(env, habitsDb(env), {
       filter: { property: "Active", checkbox: { equals: true } },
       sorts: [{ property: "Order", direction: "ascending" }]
@@ -99,13 +105,48 @@ async function getData(env, days) {
     queryAll(env, recordsDb(env), {
       filter: { property: "Date", date: { on_or_after: since } },
       sorts: [{ property: "Date", direction: "descending" }]
-    })
+    }),
+    // 設定はなくても本体は動くので、取得失敗時は空にして続行する
+    getSettings(env).catch(() => ({}))
   ]);
 
   return {
     habits: habitPages.map(mapHabit),
-    records: recordPages.map(mapRecord).filter(r => r.date)
+    records: recordPages.map(mapRecord).filter(r => r.date),
+    settings
   };
+}
+
+async function getSettings(env) {
+  const pages = await queryAll(env, settingsDb(env), {});
+  const settings = {};
+  for (const page of pages) {
+    const key = titleOf(page.properties.Key);
+    if (SETTING_KEYS.includes(key)) settings[key] = richOf(page.properties.Value);
+  }
+  return settings;
+}
+
+async function saveSetting(env, body) {
+  const key = String(body.key || "");
+  if (!SETTING_KEYS.includes(key)) throw fail("このキーは保存できません: " + key, 400);
+  const value = String(body.value == null ? "" : body.value).slice(0, 100);
+
+  const existing = await queryAll(env, settingsDb(env), {
+    filter: { property: "Key", title: { equals: key } },
+    page_size: 1
+  });
+  const props = { "Value": { rich_text: [{ text: { content: value } }] } };
+  if (existing.length > 0) {
+    await notion(env, `/pages/${existing[0].id}`, "PATCH", { properties: props });
+  } else {
+    props["Key"] = { title: [{ text: { content: key } }] };
+    await notion(env, "/pages", "POST", {
+      parent: { database_id: settingsDb(env) },
+      properties: props
+    });
+  }
+  return { key, value };
 }
 
 // 部分更新: 渡されたフィールド（done / durationSec / note）だけを書き込む。
@@ -202,6 +243,7 @@ async function setFeatured(env, body) {
 
 function habitsDb(env) { return env.HABITS_DB_ID || DEFAULTS.HABITS_DB_ID; }
 function recordsDb(env) { return env.RECORDS_DB_ID || DEFAULTS.RECORDS_DB_ID; }
+function settingsDb(env) { return env.SETTINGS_DB_ID || DEFAULTS.SETTINGS_DB_ID; }
 
 async function notion(env, path, method, body) {
   if (!env.NOTION_TOKEN) throw fail("Worker に NOTION_TOKEN が設定されていません", 500);
